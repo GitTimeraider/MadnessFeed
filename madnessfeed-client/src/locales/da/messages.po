@@ -1015,6 +1015,10 @@ msgstr ""
 msgid "Public page settings saved."
 msgstr ""
 
+#: src/components/RelativeDate.tsx
+msgid "Published: {published}"
+msgstr ""
+
 #: src/components/settings/PushNotificationSettings.tsx
 msgid "Push notification service"
 msgstr "Push-meddelelsestjeneste"
@@ -1039,6 +1043,10 @@ msgstr "Modtag push-meddelelser"
 #: src/components/settings/PushNotificationSettings.tsx
 msgid "Receive push notifications when new feed entries are discovered. Enable \"Receive push notifications\" in the settings of each feed for which you want to receive notifications."
 msgstr "Modtag push-meddelelser, når nye feed-indlæg opdages. Aktiver \"Modtag push-meddelelser\" i indstillingerne for hvert feed, du ønsker at modtage meddelelser for."
+
+#: src/components/RelativeDate.tsx
+msgid "Received: {received}"
+msgstr ""
 
 #: src/pages/auth/PasswordRecoveryPage.tsx
 msgid "Recover password"

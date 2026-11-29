@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Fix new entries being hidden for a long time by servers that keep answering "304 Not Modified" after their feed
+  changed (stale `Last-Modified` / `ETag`, misconfigured cache). The full feed is now downloaded at least once per
+  `madnessfeed.feed-refresh.max-interval` (`MADNESSFEED_FEED_REFRESH_MAX_INTERVAL`), and after each restart.
+- The tooltip of an entry's date now shows both its publication date (as written in the feed) and the moment MadnessFeed
+  received it, to tell a late refresh apart from an entry that was added to its feed with an older date.
 - Fix new entries being ignored when a feed is refreshed: if the newest date of the feed did not change (new item with
   an older publication date, feed not sorted by date, static channel date), the feed was treated as unchanged and the
   new items were only picked up hours later, once a newer item appeared. Feeds are now compared on their content only.

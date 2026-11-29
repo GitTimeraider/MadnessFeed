@@ -47,7 +47,7 @@ export function FeedEntryHeader(props: Readonly<FeedEntryHeaderProps>) {
                 <Box c="dimmed">
                     {props.entry.feedName}
                     <span> · </span>
-                    <RelativeDate date={props.entry.date} />
+                    <RelativeDate date={props.entry.date} receivedDate={props.entry.insertedDate} />
                 </Box>
             </Flex>
             {props.expanded && (
