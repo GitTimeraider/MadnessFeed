@@ -1015,6 +1015,10 @@ msgstr ""
 msgid "Public page settings saved."
 msgstr ""
 
+#: src/components/RelativeDate.tsx
+msgid "Published: {published}"
+msgstr ""
+
 #: src/components/settings/PushNotificationSettings.tsx
 msgid "Push notification service"
 msgstr "Layanan notifikasi push"
@@ -1039,6 +1043,10 @@ msgstr "Terima notifikasi push"
 #: src/components/settings/PushNotificationSettings.tsx
 msgid "Receive push notifications when new feed entries are discovered. Enable \"Receive push notifications\" in the settings of each feed for which you want to receive notifications."
 msgstr "Terima notifikasi push saat entri umpan baru ditemukan. Aktifkan \"Terima notifikasi push\" di pengaturan setiap umpan yang ingin Anda terima notifikasinya."
+
+#: src/components/RelativeDate.tsx
+msgid "Received: {received}"
+msgstr ""
 
 #: src/pages/auth/PasswordRecoveryPage.tsx
 msgid "Recover password"
