@@ -13,7 +13,7 @@
     <packaging>quarkus</packaging>
 
     <properties>
-        <quarkus.version>3.40.1.2</quarkus.version>
+        <quarkus.version>4.0.1</quarkus.version>
         <querydsl.version>7.8</querydsl.version>
         <rome.version>2.1.0</rome.version>
         <jackson2.version>2.23.0</jackson2.version>
