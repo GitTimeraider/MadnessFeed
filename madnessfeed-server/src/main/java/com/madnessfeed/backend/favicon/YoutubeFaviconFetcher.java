@@ -1,8 +1,5 @@
 package com.madnessfeed.backend.favicon;
 
-import com.fasterxml.jackson.core.JsonPointer;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.madnessfeed.MadnessFeedConfiguration;
 import com.madnessfeed.backend.HttpGetter;
 import com.madnessfeed.backend.HttpGetter.HttpResult;
@@ -21,6 +18,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.hc.core5.http.NameValuePair;
 import org.apache.hc.core5.net.URIBuilder;
+
+import tools.jackson.core.JsonPointer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.URI;
@@ -94,7 +95,7 @@ public class YoutubeFaviconFetcher implements FaviconFetcher {
                 return null;
             }
 
-            HttpResult iconResult = getter.get(thumbnailUrl.asText());
+            HttpResult iconResult = getter.get(thumbnailUrl.asString());
             return new Favicon(iconResult.content(), iconResult.contentType());
         } catch (Exception e) {
             log.debug("Failed to retrieve YouTube icon", e);
@@ -148,6 +149,6 @@ public class YoutubeFaviconFetcher implements FaviconFetcher {
             return new byte[0];
         }
 
-        return fetchForChannel(googleAuthKey, channelId.asText());
+        return fetchForChannel(googleAuthKey, channelId.asString());
     }
 }

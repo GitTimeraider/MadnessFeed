@@ -1,8 +1,5 @@
 package com.madnessfeed.backend.favicon;
 
-import com.fasterxml.jackson.core.JsonPointer;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.madnessfeed.MadnessFeedConfiguration;
 import com.madnessfeed.backend.HttpGetter;
 import com.madnessfeed.backend.HttpGetter.HttpResult;
@@ -17,6 +14,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import tools.jackson.core.JsonPointer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.time.Duration;

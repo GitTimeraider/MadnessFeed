@@ -19,7 +19,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Calls {@link FeedFetcher} and updates the Feed object, but does not update the database, ({@link
@@ -34,6 +36,12 @@ public class FeedRefreshWorker {
     private final MadnessFeedConfiguration config;
     private final Meter feedFetched;
 
+    /**
+     * Last time the full content of a feed was downloaded, by feed id. Kept in memory: after a
+     * restart, the first refresh of each feed downloads its full content.
+     */
+    private final Map<Long, Instant> lastFullFetch = new ConcurrentHashMap<>();
+
     public FeedRefreshWorker(
             FeedRefreshIntervalCalculator refreshIntervalCalculator,
             FeedFetcher fetcher,
@@ -46,16 +54,18 @@ public class FeedRefreshWorker {
     }
 
     public FeedRefreshWorkerResult update(Feed feed) {
+        boolean conditional = isConditionalRequestAllowed(feed);
         try {
             String url = Optional.ofNullable(feed.getUrlAfterRedirect()).orElse(feed.getUrl());
             FeedFetcherResult result =
                     fetcher.fetch(
                             url,
                             false,
-                            feed.getLastModifiedHeader(),
-                            feed.getEtagHeader(),
+                            conditional ? feed.getLastModifiedHeader() : null,
+                            conditional ? feed.getEtagHeader() : null,
                             feed.getLastContentHash());
             // stops here if NotModifiedException or any other exception is thrown
+            markFullFetch(feed);
 
             List<Entry> entries = result.feed().entries();
 
@@ -99,6 +109,10 @@ public class FeedRefreshWorker {
             return new FeedRefreshWorkerResult(feed, entries);
         } catch (NotModifiedException e) {
             log.debug("Feed not modified : {} - {}", feed.getUrl(), e.getMessage());
+            if (!conditional) {
+                // the full content was downloaded, it is identical to the previous one
+                markFullFetch(feed);
+            }
 
             feed.setErrorCount(0);
             feed.setMessage(e.getMessage());
@@ -135,6 +149,28 @@ public class FeedRefreshWorker {
             return new FeedRefreshWorkerResult(feed, Collections.emptyList());
         } finally {
             feedFetched.mark();
+        }
+    }
+
+    /**
+     * Whether the request may include the If-Modified-Since and If-None-Match headers. Some servers
+     * keep answering "304 Not Modified" after the feed has changed (stale Last-Modified or ETag,
+     * misconfigured cache), which would hide new entries until the validators change. The full
+     * content is downloaded at least once per maximum refresh interval so that this cannot delay
+     * new entries longer than that interval.
+     */
+    private boolean isConditionalRequestAllowed(Feed feed) {
+        if (feed.getId() == null) {
+            return true;
+        }
+
+        Instant last = lastFullFetch.get(feed.getId());
+        return last != null && last.plus(config.feedRefresh().maxInterval()).isAfter(Instant.now());
+    }
+
+    private void markFullFetch(Feed feed) {
+        if (feed.getId() != null) {
+            lastFullFetch.put(feed.getId(), Instant.now());
         }
     }
 

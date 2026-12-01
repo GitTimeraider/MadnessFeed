@@ -1,9 +1,9 @@
 package com.madnessfeed.backend.mfa;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
 import java.math.BigInteger;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -271,18 +271,19 @@ public final class WebAuthn {
         JsonNode clientData;
         try {
             clientData = OBJECT_MAPPER.readTree(clientDataJson);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new WebAuthnException("invalid client data");
         }
         if (clientData == null || !clientData.isObject()) {
             throw new WebAuthnException("invalid client data");
         }
 
-        if (!expectedType.equals(clientData.path("type").asText())) {
+        if (!expectedType.equals(clientData.path("type").asString())) {
             throw new WebAuthnException("unexpected client data type");
         }
 
-        byte[] challenge = clientData.path("challenge").asText("").getBytes(StandardCharsets.UTF_8);
+        byte[] challenge =
+                clientData.path("challenge").asString("").getBytes(StandardCharsets.UTF_8);
         if (expectedChallenge == null
                 || !MessageDigest.isEqual(
                         challenge, expectedChallenge.getBytes(StandardCharsets.UTF_8))) {
@@ -292,7 +293,7 @@ public final class WebAuthn {
         if (clientData.path("crossOrigin").asBoolean(false)) {
             // the application is embedded in an iframe of another origin, only accept it when the
             // top level page is explicitly trusted
-            String topOrigin = clientData.path("topOrigin").asText("");
+            String topOrigin = clientData.path("topOrigin").asString("");
             if (topOrigin.isEmpty()) {
                 throw new WebAuthnException(
                         "cross origin requests are not allowed (the browser did not send the"
@@ -310,7 +311,7 @@ public final class WebAuthn {
             }
         }
 
-        String origin = clientData.path("origin").asText("");
+        String origin = clientData.path("origin").asString("");
         if (origin.isEmpty()) {
             throw new WebAuthnException("missing origin");
         }

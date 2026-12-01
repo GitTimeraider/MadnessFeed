@@ -1015,6 +1015,10 @@ msgstr ""
 msgid "Public page settings saved."
 msgstr ""
 
+#: src/components/RelativeDate.tsx
+msgid "Published: {published}"
+msgstr ""
+
 #: src/components/settings/PushNotificationSettings.tsx
 msgid "Push notification service"
 msgstr "Serviço de notificação push"
@@ -1039,6 +1043,10 @@ msgstr "Receber notificações push"
 #: src/components/settings/PushNotificationSettings.tsx
 msgid "Receive push notifications when new feed entries are discovered. Enable \"Receive push notifications\" in the settings of each feed for which you want to receive notifications."
 msgstr "Receba notificações push quando novas entradas de feed forem descobertas. Ative \"Receber notificações push\" nas configurações de cada feed para o qual deseja receber notificações."
+
+#: src/components/RelativeDate.tsx
+msgid "Received: {received}"
+msgstr ""
 
 #: src/pages/auth/PasswordRecoveryPage.tsx
 msgid "Recover password"

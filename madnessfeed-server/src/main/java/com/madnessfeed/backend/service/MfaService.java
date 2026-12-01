@@ -1,7 +1,5 @@
 package com.madnessfeed.backend.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.madnessfeed.MadnessFeedConfiguration;
@@ -20,7 +18,10 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.apache.commons.lang3.StringUtils;
 
-import java.io.IOException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -349,15 +350,16 @@ public class MfaService {
             }
 
             byte[] clientDataJson =
-                    WebAuthn.base64UrlDecode(assertion.path("clientDataJSON").asText());
-            String challenge = OBJECT_MAPPER.readTree(clientDataJson).path("challenge").asText("");
+                    WebAuthn.base64UrlDecode(assertion.path("clientDataJSON").asString());
+            String challenge =
+                    OBJECT_MAPPER.readTree(clientDataJson).path("challenge").asString("");
             Long challengeUserId = pendingLoginChallenges.getIfPresent(challenge);
             if (challengeUserId == null || !challengeUserId.equals(user.getId())) {
                 return false;
             }
             pendingLoginChallenges.invalidate(challenge);
 
-            String credentialId = assertion.path("id").asText();
+            String credentialId = assertion.path("id").asString();
             Optional<UserPasskey> passkey =
                     userPasskeyDAO.findAll(user).stream()
                             .filter(p -> p.getCredentialId().equals(credentialId))
@@ -376,15 +378,16 @@ public class MfaService {
                                     p.getSignCount(),
                                     p.getRpId()),
                             clientDataJson,
-                            WebAuthn.base64UrlDecode(assertion.path("authenticatorData").asText()),
-                            WebAuthn.base64UrlDecode(assertion.path("signature").asText()),
+                            WebAuthn.base64UrlDecode(
+                                    assertion.path("authenticatorData").asString()),
+                            WebAuthn.base64UrlDecode(assertion.path("signature").asString()),
                             challenge,
                             passkeyAllowedFrameOrigins);
             p.setSignCount(signCount);
             p.setLastUsed(Instant.now());
             userPasskeyDAO.merge(p);
             return true;
-        } catch (IOException | WebAuthnException e) {
+        } catch (JacksonException | WebAuthnException e) {
             log.info("passkey verification failed for user {}: {}", user.getName(), e.getMessage());
             return false;
         }

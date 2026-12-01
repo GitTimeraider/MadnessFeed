@@ -27,7 +27,7 @@ public class DatabaseReset implements QuarkusTestBeforeEachCallback {
                 .unwrap(Session.class)
                 .getSessionFactory()
                 .getSchemaManager()
-                .truncateMappedObjects();
+                .truncate();
 
         // restart the application
         getBean(MadnessFeedApplication.class).start(new StartupEvent());

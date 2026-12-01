@@ -1,6 +1,9 @@
 package com.madnessfeed.frontend.resource;
 
 import com.codahale.metrics.MetricRegistry;
+import com.codahale.metrics.json.MetricsModule;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.Sets;
 import com.madnessfeed.backend.dao.UserDAO;
@@ -42,6 +45,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 @Path("/rest/admin")
 @RolesAllowed(Roles.ADMIN)
@@ -51,6 +55,10 @@ import java.util.Set;
 @Singleton
 @Tag(name = "Admin")
 public class AdminREST {
+
+    private static final ObjectMapper METRICS_MAPPER =
+            new ObjectMapper()
+                    .registerModule(new MetricsModule(TimeUnit.SECONDS, TimeUnit.SECONDS, false));
 
     private final AuthenticationContext authenticationContext;
     private final UserDAO userDAO;
@@ -201,7 +209,11 @@ public class AdminREST {
     @GET
     @Transactional
     @Operation(summary = "Retrieve server metrics")
-    public Response getMetrics() {
-        return Response.ok(metrics).build();
+    public Response getMetrics() throws JsonProcessingException {
+        // metrics-json only provides a jackson 2 module while quarkus uses jackson 3, serialize
+        // with a dedicated mapper
+        return Response.ok(
+                        METRICS_MAPPER.writeValueAsString(metrics), MediaType.APPLICATION_JSON_TYPE)
+                .build();
     }
 }

@@ -63,7 +63,7 @@ export function FeedEntryCompactHeader(props: Readonly<FeedEntryHeaderProps>) {
             </Box>
             <OnDesktop>
                 <Box c="dimmed" className={classes.date}>
-                    <RelativeDate date={props.entry.date} />
+                    <RelativeDate date={props.entry.date} receivedDate={props.entry.insertedDate} />
                 </Box>
             </OnDesktop>
             {props.showExternalLinkIcon && <OpenExternalLink entry={props.entry} />}
