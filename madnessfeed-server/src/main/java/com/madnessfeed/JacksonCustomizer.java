@@ -1,30 +1,27 @@
 package com.madnessfeed;
 
-import com.codahale.metrics.json.MetricsModule;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-
-import io.quarkus.jackson.ObjectMapperCustomizer;
+import io.quarkus.jackson.JsonMapperBuilderCustomizer;
 
 import jakarta.inject.Singleton;
 
-import java.util.concurrent.TimeUnit;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.cfg.EnumFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 @Singleton
-public class JacksonCustomizer implements ObjectMapperCustomizer {
+public class JacksonCustomizer implements JsonMapperBuilderCustomizer {
     @Override
-    public void customize(ObjectMapper objectMapper) {
-        objectMapper.registerModule(new JavaTimeModule());
+    public void customize(JsonMapper.Builder builder) {
+        // read and write instants as milliseconds instead of nanoseconds (java.time support is
+        // built into jackson 3)
+        builder.enable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .disable(DateTimeFeature.WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS)
+                .disable(DateTimeFeature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS);
 
-        // read and write instants as milliseconds instead of nanoseconds
-        objectMapper
-                .configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, true)
-                .configure(SerializationFeature.WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS, false)
-                .configure(DeserializationFeature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS, false);
-
-        // add support for serializing metrics
-        objectMapper.registerModule(new MetricsModule(TimeUnit.SECONDS, TimeUnit.SECONDS, false));
+        // keep jackson 2 behavior for defaults that changed in jackson 3
+        builder.disable(EnumFeature.WRITE_ENUMS_USING_TO_STRING)
+                .disable(EnumFeature.READ_ENUMS_USING_TO_STRING)
+                .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);
     }
 }

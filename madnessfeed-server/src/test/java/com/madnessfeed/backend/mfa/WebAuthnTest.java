@@ -1,13 +1,14 @@
 package com.madnessfeed.backend.mfa;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.madnessfeed.backend.mfa.WebAuthn.RegisteredCredential;
 import com.madnessfeed.backend.mfa.WebAuthn.WebAuthnException;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Base64;
 import java.util.Set;
@@ -240,9 +241,9 @@ class WebAuthnTest {
         JsonNode node = new ObjectMapper().readTree(json);
         return WebAuthn.verifyAssertion(
                 credential,
-                decode(node.get("clientDataJSON").asText()),
-                decode(node.get("authenticatorData").asText()),
-                decode(node.get("signature").asText()),
+                decode(node.get("clientDataJSON").asString()),
+                decode(node.get("authenticatorData").asString()),
+                decode(node.get("signature").asString()),
                 challenge,
                 allowedTopOrigins);
     }
