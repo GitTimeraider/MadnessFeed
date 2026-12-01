@@ -30,11 +30,13 @@ jobs:
           fetch-depth: 0
 
       # Setup
+      # Mandrel (the GraalVM distribution Quarkus builds and tests native images with) rather than Oracle GraalVM:
+      # Quarkus 4.0's generated native-image feature calls a builder API that Oracle GraalVM 25.0 doesn't have.
       - name: Set up GraalVM
         uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1.6.10
         with:
           java-version: ${{ env.JAVA_VERSION }}
-          distribution: "graalvm"
+          distribution: "mandrel"
           cache: "maven"
 
       - name: Set up NodeJS cache
