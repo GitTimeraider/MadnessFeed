@@ -33,7 +33,8 @@
 						<!-- disable the "processing" linter because we have annotations that are processed at runtime -->
 						<!-- https://stackoverflow.com/a/76126981/ -->
 						<!-- disable the "classfile" linter because it generates "file missing" warnings about annotations with the "provided" scope -->
-						<arg>-Xlint:all,-processing,-classfile</arg>
+						<!-- disable the "deprecation" linter because querydsl 8 generates Q-classes that use its own deprecated PathMetadataFactory; "removal" warnings stay enabled -->
+						<arg>-Xlint:all,-processing,-classfile,-deprecation</arg>
 						<arg>-Werror</arg>
 					</compilerArgs>
 				</configuration>

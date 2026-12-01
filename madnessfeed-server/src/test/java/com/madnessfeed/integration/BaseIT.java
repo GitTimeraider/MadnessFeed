@@ -66,10 +66,10 @@ public abstract class BaseIT {
                         HttpResponse.response()
                                 .withBody(IOUtils.toString(resource, StandardCharsets.UTF_8)));
 
-        // remove when Quarkus supports Jackson 3
+        // the server uses jackson 3 (and its annotations), so the test client must too
         RestAssured.config =
                 RestAssured.config()
-                        .objectMapperConfig(new ObjectMapperConfig(ObjectMapperType.JACKSON_2));
+                        .objectMapperConfig(new ObjectMapperConfig(ObjectMapperType.JACKSON_3));
     }
 
     @AfterEach

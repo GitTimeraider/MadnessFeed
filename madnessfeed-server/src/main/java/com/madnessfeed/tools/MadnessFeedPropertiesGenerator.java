@@ -53,9 +53,9 @@ public class MadnessFeedPropertiesGenerator {
 
     void generate(InputStream model, InputStream javadoc, OutputStream output) throws IOException {
         ResolvedModel resolvedModel =
-                JacksonMappers.yamlObjectReader().readValue(model, ResolvedModel.class);
+                JacksonMappers.yamlObjectReader().forType(ResolvedModel.class).readValue(model);
         JavadocElements javadocElements =
-                JacksonMappers.yamlObjectReader().readValue(javadoc, JavadocElements.class);
+                JacksonMappers.yamlObjectReader().forType(JavadocElements.class).readValue(javadoc);
 
         for (ConfigRoot configRoot : resolvedModel.getConfigRoots()) {
             for (AbstractConfigItem item : configRoot.getItems()) {
