@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+- Fix feeds failing to refresh with the native image (Docker) with `MissingReflectionRegistrationError` in ROME (e.g.
+  `Cannot reflectively invoke method ... CopyFrom.getInterface()`). Since GraalVM 25 every method called by reflection
+  must be registered, and the hand-written list of ROME classes was incomplete. All ROME classes are now registered
+  with their public methods and constructors when building the native image.
+- Fix feeds no longer being refreshed with the native image (Docker): checking whether a feed's host is a local
+  address failed with `MissingReflectionRegistrationError: Cannot reflectively instantiate the array class
+  'inet.ipaddr.ipv6.IPv6Address[]'`. Each failure leaked a connection of the http client, and after 3 of them every
+  request failed with `Timeout deadline: 180000 MILLISECONDS`. The array classes are now registered for the native
+  image, and a failure of that check no longer leaks a connection.
+- Fix feeds no longer being refreshed at all after a server sent a response slowly or endlessly (e.g. a stream, or
+  data trickling in without ever triggering the socket timeout). Such a request held one of the few http threads
+  forever (3 by default); once all of them were stuck, refreshes stopped and other requests failed with
+  `Timeout deadline: 180000 MILLISECONDS`. Requests are now aborted after `madnessfeed.http-client.request-timeout`
+  (`MADNESSFEED_HTTP_CLIENT_REQUEST_TIMEOUT`, default 1m), and responses larger than
+  `madnessfeed.http-client.max-response-size` are aborted instead of being read to the end.
 - Fix new entries being hidden for a long time by servers that keep answering "304 Not Modified" after their feed
   changed (stale `Last-Modified` / `ETag`, misconfigured cache). The full feed is now downloaded at least once per
   `madnessfeed.feed-refresh.max-interval` (`MADNESSFEED_FEED_REFRESH_MAX_INTERVAL`), and after each restart.

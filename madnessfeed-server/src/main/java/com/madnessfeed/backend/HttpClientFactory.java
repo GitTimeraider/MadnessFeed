@@ -137,8 +137,21 @@ public class HttpClientFactory {
                 .build();
     }
 
-    private static boolean isLocalAddress(InetAddress address) {
-        return isLocalAddress(new IPAddressNetwork.IPAddressGenerator().from(address));
+    private static boolean isLocalAddress(InetAddress address) throws UnknownHostException {
+        try {
+            return isLocalAddress(new IPAddressNetwork.IPAddressGenerator().from(address));
+        } catch (RuntimeException | LinkageError e) {
+            // Fail closed with an IOException. The http client only releases the pooled connection
+            // being opened on IOException and RuntimeException: an Error (e.g. a missing native
+            // image registration) thrown from here would leak it, and after a few of them the
+            // pool would be exhausted and no feed could be refreshed anymore.
+            UnknownHostException ex =
+                    new UnknownHostException(
+                            "Unable to check whether %s is a local address: %s"
+                                    .formatted(address.getHostAddress(), e));
+            ex.initCause(e);
+            throw ex;
+        }
     }
 
     private static boolean isLocalAddress(IPAddress ip) {
@@ -214,7 +227,13 @@ public class HttpClientFactory {
             }
 
             for (InetAddress addr : addresses) {
-                if (isLocalAddress(addr)) {
+                boolean local;
+                try {
+                    local = isLocalAddress(addr);
+                } catch (UnknownHostException e) {
+                    throw new HttpException(e.getMessage(), e);
+                }
+                if (local) {
                     throw new HttpException(
                             "Access to local address blocked: " + addr.getHostAddress());
                 }

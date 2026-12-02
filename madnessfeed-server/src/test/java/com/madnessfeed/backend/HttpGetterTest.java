@@ -33,9 +33,13 @@ import org.mockserver.model.MediaType;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.NoRouteToHostException;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -72,6 +76,7 @@ class HttpGetterTest {
         Mockito.when(config.httpClient().sslHandshakeTimeout()).thenReturn(Duration.ofSeconds(30));
         Mockito.when(config.httpClient().socketTimeout()).thenReturn(Duration.ofSeconds(30));
         Mockito.when(config.httpClient().responseTimeout()).thenReturn(Duration.ofSeconds(30));
+        Mockito.when(config.httpClient().requestTimeout()).thenReturn(Duration.ofMinutes(1));
         Mockito.when(config.httpClient().connectionTimeToLive()).thenReturn(Duration.ofSeconds(30));
         Mockito.when(config.httpClient().maxResponseSize()).thenReturn(MemorySize.of("10000"));
         Mockito.when(config.httpClient().cache().enabled()).thenReturn(true);
@@ -379,6 +384,33 @@ class HttpGetterTest {
     }
 
     @Test
+    void endlessResponseLargerThanMaxSizeDoesNotHang() throws Exception {
+        try (EndlessServer server = new EndlessServer(Duration.ZERO)) {
+            Assertions.assertTimeoutPreemptively(
+                    Duration.ofSeconds(10),
+                    () ->
+                            Assertions.assertThrows(
+                                    IOException.class, () -> getter.get(server.url())));
+        }
+    }
+
+    @Test
+    void slowResponseIsAbortedAfterRequestTimeout() throws Exception {
+        Mockito.when(config.httpClient().requestTimeout()).thenReturn(Duration.ofSeconds(2));
+        this.getter =
+                new HttpGetter(config, () -> NOW, provider, Mockito.mock(MetricRegistry.class));
+
+        // sends a byte every 100ms: never triggers the socket timeout, never reaches the max size
+        try (EndlessServer server = new EndlessServer(Duration.ofMillis(100))) {
+            Assertions.assertTimeoutPreemptively(
+                    Duration.ofSeconds(10),
+                    () ->
+                            Assertions.assertThrows(
+                                    IOException.class, () -> getter.get(server.url())));
+        }
+    }
+
+    @Test
     void ignoreInvalidSsl() throws Exception {
         this.mockServerClient
                 .when(HttpRequest.request().withMethod("GET"))
@@ -581,6 +613,66 @@ class HttpGetterTest {
                     () -> getter.get("http://[::a9fe:a9fe]")); // 169.254.169.254
             Assertions.assertThrows(
                     UnknownHostException.class, () -> getter.get("http://[::a00:1]")); // 10.0.0.1
+        }
+    }
+
+    /** Serves a chunked response that never ends */
+    private static class EndlessServer implements AutoCloseable {
+        private final ServerSocket serverSocket;
+        private final Thread thread;
+
+        EndlessServer(Duration delayBetweenChunks) throws IOException {
+            this.serverSocket = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+            this.thread =
+                    Thread.ofVirtual()
+                            .start(() -> {
+                                while (!serverSocket.isClosed()) {
+                                    try {
+                                        Socket socket = serverSocket.accept();
+                                        Thread.ofVirtual()
+                                                .start(() -> serve(socket, delayBetweenChunks));
+                                    } catch (IOException e) {
+                                        return;
+                                    }
+                                }
+                            });
+        }
+
+        private static void serve(Socket socket, Duration delayBetweenChunks) {
+            try (socket) {
+                socket.getInputStream().read(new byte[8192]);
+                OutputStream out = socket.getOutputStream();
+                out.write(
+                        ("HTTP/1.1 200 OK\r\nContent-Type: application/rss+xml\r\n"
+                                        + "Transfer-Encoding: chunked\r\n\r\n")
+                                .getBytes(StandardCharsets.US_ASCII));
+                byte[] chunk = new byte[delayBetweenChunks.isZero() ? 8192 : 1];
+                Arrays.fill(chunk, (byte) ' ');
+                byte[] header =
+                        (Integer.toHexString(chunk.length) + "\r\n")
+                                .getBytes(StandardCharsets.US_ASCII);
+                while (true) {
+                    out.write(header);
+                    out.write(chunk);
+                    out.write("\r\n".getBytes(StandardCharsets.US_ASCII));
+                    out.flush();
+                    if (!delayBetweenChunks.isZero()) {
+                        Thread.sleep(delayBetweenChunks);
+                    }
+                }
+            } catch (IOException | InterruptedException e) {
+                // client went away
+            }
+        }
+
+        String url() {
+            return "http://localhost:" + serverSocket.getLocalPort() + "/";
+        }
+
+        @Override
+        public void close() throws IOException {
+            serverSocket.close();
+            thread.interrupt();
         }
     }
 }
