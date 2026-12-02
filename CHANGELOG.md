@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Fix feeds failing to refresh with the native image (Docker) with `MissingReflectionRegistrationError` in ROME (e.g.
+  `Cannot reflectively invoke method ... CopyFrom.getInterface()`). Since GraalVM 25 every method called by reflection
+  must be registered, and the hand-written list of ROME classes was incomplete. All ROME classes are now registered
+  with their public methods and constructors when building the native image.
 - Fix feeds no longer being refreshed with the native image (Docker): checking whether a feed's host is a local
   address failed with `MissingReflectionRegistrationError: Cannot reflectively instantiate the array class
   'inet.ipaddr.ipv6.IPv6Address[]'`. Each failure leaked a connection of the http client, and after 3 of them every

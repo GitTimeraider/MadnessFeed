@@ -340,6 +340,12 @@
             <version>7.3.2</version>
         </dependency>
 
+        <!-- GraalVM native image API, provided by the native image builder (see RomeReflectionFeature) -->
+        <dependency>
+            <groupId>org.graalvm.sdk</groupId>
+            <artifactId>nativeimage</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <!-- compile-time processors -->
         <dependency>
             <groupId>org.projectlombok</groupId>
