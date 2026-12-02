@@ -21,16 +21,15 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.client5.http.protocol.RedirectLocations;
 import org.apache.hc.client5.http.utils.DateUtils;
-import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.HttpStatus;
 import org.apache.hc.core5.http.NameValuePair;
-import org.apache.hc.core5.http.io.support.ClassicRequestBuilder;
 import org.apache.hc.core5.util.Timeout;
 import org.jboss.resteasy.reactive.common.headers.CacheControlDelegate;
 
@@ -42,6 +41,11 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Smart HTTP getter: handles gzip, ssl, last modified and etag headers */
 @Singleton
@@ -51,6 +55,11 @@ public class HttpGetter {
     private final InstantSource instantSource;
     private final CloseableHttpClient client;
     private final Cache<HttpRequest, HttpResponse> cache;
+
+    /** Aborts requests that exceed {@code requestTimeout} */
+    private final ScheduledExecutorService requestTimeoutScheduler =
+            Executors.newSingleThreadScheduledExecutor(
+                    Thread.ofPlatform().name("http-request-timeout").daemon().factory());
 
     public HttpGetter(
             MadnessFeedConfiguration config,
@@ -156,14 +165,45 @@ public class HttpGetter {
                         .setProtocolUpgradeEnabled(false)
                         .build());
 
+        // abort the request (and close its connection) if it takes too long as a whole. The
+        // socket and response timeouts only apply between two packets, a server sending data
+        // slowly or endlessly would otherwise hold one of the few http threads forever
+        HttpGet httpGet = request.toClassicHttpRequest();
+        Duration requestTimeout = config.httpClient().requestTimeout();
+        AtomicBoolean timedOut = new AtomicBoolean();
+        ScheduledFuture<?> timeout =
+                requestTimeoutScheduler.schedule(
+                        () -> {
+                            timedOut.set(true);
+                            httpGet.cancel();
+                        },
+                        requestTimeout.toMillis(),
+                        TimeUnit.MILLISECONDS);
+        try {
+            return execute(request, httpGet, context);
+        } catch (IOException e) {
+            if (timedOut.get()) {
+                throw new IOException(
+                        "Request aborted after exceeding the request timeout of " + requestTimeout,
+                        e);
+            }
+            throw e;
+        } finally {
+            timeout.cancel(false);
+        }
+    }
+
+    private HttpResponse execute(HttpRequest request, HttpGet httpGet, HttpClientContext context)
+            throws IOException {
         return client.execute(
-                request.toClassicHttpRequest(),
+                httpGet,
                 context,
                 resp -> {
                     byte[] content =
                             resp.getEntity() == null
                                     ? null
                                     : toByteArray(
+                                            httpGet,
                                             resp.getEntity(),
                                             config.httpClient().maxResponseSize().asLongValue());
                     int code = resp.getCode();
@@ -236,8 +276,15 @@ public class HttpGetter {
         return DateUtils.parseStandardDate(headerValue);
     }
 
-    private static byte[] toByteArray(HttpEntity entity, long maxBytes) throws IOException {
+    /**
+     * Reads the response, aborting the request if it is larger than maxBytes. Closing the stream of
+     * a response that was not fully read makes the http client read the rest of it to reuse the
+     * connection, which never ends if the server sends data endlessly.
+     */
+    private static byte[] toByteArray(HttpGet httpGet, HttpEntity entity, long maxBytes)
+            throws IOException {
         if (entity.getContentLength() > maxBytes) {
+            httpGet.cancel();
             throw new IOException(
                     "Response size (%s bytes) exceeds the maximum allowed size (%s bytes)"
                             .formatted(entity.getContentLength(), maxBytes));
@@ -250,6 +297,7 @@ public class HttpGetter {
 
             byte[] bytes = ByteStreams.limit(input, maxBytes + 1).readAllBytes();
             if (bytes.length > maxBytes) {
+                httpGet.cancel();
                 throw new IOException(
                         "Response size exceeds the maximum allowed size (%s bytes)"
                                 .formatted(maxBytes));
@@ -334,8 +382,8 @@ public class HttpGetter {
             return new HttpRequestBuilder().url(url);
         }
 
-        public ClassicHttpRequest toClassicHttpRequest() {
-            ClassicHttpRequest req = ClassicRequestBuilder.get(url).build();
+        public HttpGet toClassicHttpRequest() {
+            HttpGet req = new HttpGet(url);
             if (lastModified != null) {
                 req.addHeader(HttpHeaders.IF_MODIFIED_SINCE, lastModified);
             }

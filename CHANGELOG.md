@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Fix feeds no longer being refreshed at all after a server sent a response slowly or endlessly (e.g. a stream, or
+  data trickling in without ever triggering the socket timeout). Such a request held one of the few http threads
+  forever (3 by default); once all of them were stuck, refreshes stopped and other requests failed with
+  `Timeout deadline: 180000 MILLISECONDS`. Requests are now aborted after `madnessfeed.http-client.request-timeout`
+  (`MADNESSFEED_HTTP_CLIENT_REQUEST_TIMEOUT`, default 1m), and responses larger than
+  `madnessfeed.http-client.max-response-size` are aborted instead of being read to the end.
 - Fix new entries being hidden for a long time by servers that keep answering "304 Not Modified" after their feed
   changed (stale `Last-Modified` / `ETag`, misconfigured cache). The full feed is now downloaded at least once per
   `madnessfeed.feed-refresh.max-interval` (`MADNESSFEED_FEED_REFRESH_MAX_INTERVAL`), and after each restart.

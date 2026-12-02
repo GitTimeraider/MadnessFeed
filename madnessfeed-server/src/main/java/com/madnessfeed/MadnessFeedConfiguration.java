@@ -169,6 +169,15 @@ public interface MadnessFeedConfiguration {
         @WithDefault("10s")
         Duration responseTimeout();
 
+        /**
+         * Maximum duration of a whole request, from connecting to downloading the full response.
+         * The request is aborted after that. Prevents servers that send data slowly or endlessly
+         * from holding one of the http threads forever, which would stop feeds from being
+         * refreshed.
+         */
+        @WithDefault("1m")
+        Duration requestTimeout();
+
         /** Time to live for a connection in the pool. */
         @WithDefault("30s")
         Duration connectionTimeToLive();
