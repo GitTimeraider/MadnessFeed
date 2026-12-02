@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Fix feeds no longer being refreshed with the native image (Docker): checking whether a feed's host is a local
+  address failed with `MissingReflectionRegistrationError: Cannot reflectively instantiate the array class
+  'inet.ipaddr.ipv6.IPv6Address[]'`. Each failure leaked a connection of the http client, and after 3 of them every
+  request failed with `Timeout deadline: 180000 MILLISECONDS`. The array classes are now registered for the native
+  image, and a failure of that check no longer leaks a connection.
 - Fix feeds no longer being refreshed at all after a server sent a response slowly or endlessly (e.g. a stream, or
   data trickling in without ever triggering the socket timeout). Such a request held one of the few http threads
   forever (3 by default); once all of them were stuck, refreshes stopped and other requests failed with
