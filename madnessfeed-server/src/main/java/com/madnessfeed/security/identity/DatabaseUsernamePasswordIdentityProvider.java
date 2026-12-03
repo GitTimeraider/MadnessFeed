@@ -8,6 +8,8 @@ import com.madnessfeed.backend.service.MfaService;
 import com.madnessfeed.backend.service.UserService;
 import com.madnessfeed.frontend.exception.MadnessFeedApplicationException;
 import com.madnessfeed.frontend.exception.MadnessFeedExceptionType;
+import com.madnessfeed.security.LoginThrottle;
+import com.madnessfeed.security.SessionPrincipal;
 
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.identity.AuthenticationRequestContext;
@@ -43,6 +45,7 @@ public class DatabaseUsernamePasswordIdentityProvider
     private final UserService userService;
     private final UserDAO userDAO;
     private final MfaService mfaService;
+    private final LoginThrottle loginThrottle;
 
     @Override
     public Class<UsernamePasswordAuthenticationRequest> getRequestType() {
@@ -53,21 +56,33 @@ public class DatabaseUsernamePasswordIdentityProvider
     public Uni<SecurityIdentity> authenticate(
             UsernamePasswordAuthenticationRequest request, AuthenticationRequestContext context) {
         return context.runBlocking(() -> {
+            RoutingContext routingContext = HttpSecurityUtils.getRoutingContextAttribute(request);
+            String clientAddress =
+                    routingContext == null || routingContext.request().remoteAddress() == null
+                            ? null
+                            : routingContext.request().remoteAddress().hostAddress();
+            if (loginThrottle.isBlocked(request.getUsername(), clientAddress)) {
+                throw new MadnessFeedApplicationException(
+                        MadnessFeedExceptionType.MFA_TOO_MANY_ATTEMPTS);
+            }
+
             Optional<User> user =
                     unitOfWork.call(() ->
                             userService.login(
                                     request.getUsername(),
                                     new String(request.getPassword().getPassword())));
             if (user.isEmpty()) {
+                loginThrottle.recordFailure(request.getUsername(), clientAddress);
                 throw new MadnessFeedApplicationException(
                         MadnessFeedExceptionType.WRONG_USERNAME_OR_PASSWORD);
             }
+            loginThrottle.recordSuccess(request.getUsername(), clientAddress);
 
             verifySecondFactor(request, user.get());
 
             Set<Role> roles = unitOfWork.call(() -> userService.getRoles(user.get()));
             return QuarkusSecurityIdentity.builder()
-                    .setPrincipal(new QuarkusPrincipal(String.valueOf(user.get().getId())))
+                    .setPrincipal(new QuarkusPrincipal(SessionPrincipal.of(user.get())))
                     .addRoles(roles.stream().map(Enum::name).collect(Collectors.toSet()))
                     .build();
         });

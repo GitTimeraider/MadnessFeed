@@ -60,7 +60,13 @@ public class NextUnreadServlet {
                             user, subs, true, null, null, 0, 1, order, true, null, null, null);
             s = statuses.stream().findFirst().orElse(null);
         } else {
-            FeedCategory category = feedCategoryDAO.findById(user, Long.valueOf(categoryId));
+            Long id = null;
+            try {
+                id = Long.valueOf(categoryId);
+            } catch (NumberFormatException e) {
+                // unknown category, redirect to the application
+            }
+            FeedCategory category = id == null ? null : feedCategoryDAO.findById(user, id);
             if (category != null) {
                 List<FeedCategory> children =
                         feedCategoryDAO.findAllChildrenCategories(user, category);

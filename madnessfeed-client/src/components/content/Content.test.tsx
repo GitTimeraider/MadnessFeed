@@ -19,6 +19,20 @@ describe("Content component", () => {
         expect(container.querySelector("iframe")).toHaveAttribute("src", "https://example.com")
     })
 
+    it("sandboxes iframes", () => {
+        const { container } = render(<Content content='<iframe src="https://example.com"></iframe>' />, { wrapper: MantineProvider })
+        const sandbox = container.querySelector("iframe")?.getAttribute("sandbox") ?? ""
+        expect(sandbox).toContain("allow-scripts")
+        expect(sandbox).not.toContain("allow-top-navigation")
+    })
+
+    it("does not render iframes that do not point to another website", () => {
+        for (const src of ["javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "/rest/user/profile", window.location.href]) {
+            const { container } = render(<Content content={`<iframe src="${src}"></iframe>`} />, { wrapper: MantineProvider })
+            expect(container.querySelector("iframe")).toBeNull()
+        }
+    })
+
     it("does not render unsupported tags", () => {
         const { container } = render(<Content content='<script>alert("test")</script>' />, { wrapper: MantineProvider })
         expect(container.querySelector("script")).toBeNull()

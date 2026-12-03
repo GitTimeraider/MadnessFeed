@@ -149,6 +149,8 @@ public class FeedEntryContentCleaningService {
         whitelist.addProtocols("a", "href", "ftp", "http", "https", "magnet", "mailto");
         whitelist.addProtocols("blockquote", "cite", "http", "https");
         whitelist.addProtocols("img", "src", "http", "https");
+        // an iframe pointing to a javascript: or data: address would run in our own page
+        whitelist.addProtocols("iframe", "src", "http", "https");
         whitelist.addProtocols("q", "cite", "http", "https");
 
         whitelist.addEnforcedAttribute("a", "target", "_blank");

@@ -31,7 +31,41 @@ const useStyles = tss.create(() => ({
     },
 }))
 
+// what embedded content (videos, players...) is allowed to do. It can't navigate the page it is shown in, nor access it.
+const iframeSandbox = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation allow-forms"
+
+const isSafeIframeSrc = (src: string) => {
+    try {
+        const url = new URL(src, window.location.href)
+        // only remote websites: no javascript: or data: addresses, and not the application itself
+        return (url.protocol === "http:" || url.protocol === "https:") && url.origin !== window.location.origin
+    } catch {
+        return false
+    }
+}
+
 const transform: TransformCallback = node => {
+    if (node.tagName === "IFRAME") {
+        // feeds are written by third parties, never let what they embed out of its frame
+        const src = node.getAttribute("src") ?? ""
+        if (!isSafeIframeSrc(src)) return null
+
+        const style = styleToObject(node.getAttribute("style") ?? "") ?? undefined
+        return (
+            <iframe
+                src={src}
+                title="embedded content"
+                width={node.getAttribute("width") ?? undefined}
+                height={node.getAttribute("height") ?? undefined}
+                allowFullScreen={node.hasAttribute("allowfullscreen")}
+                style={{ border: 0, ...style }}
+                sandbox={iframeSandbox}
+                referrerPolicy="no-referrer"
+                loading="lazy"
+            />
+        )
+    }
+
     if (node.tagName === "IMG") {
         // show placeholders for loading img tags, this allows the entry to have its final height immediately
         const src = node.getAttribute("src") ?? undefined

@@ -267,7 +267,7 @@ public class UserREST {
             pushNotificationService.notify(pushSettings, sub, entry);
         } catch (Exception e) {
             return Response.status(Status.INTERNAL_SERVER_ERROR)
-                    .entity(e.getCause().getMessage())
+                    .entity(e.getCause() == null ? e.getMessage() : e.getCause().getMessage())
                     .type(MediaType.TEXT_PLAIN)
                     .build();
         }

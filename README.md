@@ -358,6 +358,25 @@ network by sending a fake `X-Forwarded-For` header. MadnessFeed logs a warning a
 proxy sets `X-Forwarded-For` (most do by default) and that MadnessFeed's port can't be reached directly, without going
 through the proxy.
 
+**Forged addresses.** Most reverse proxies (Nginx Proxy Manager, SWAG, plain nginx) add the address of the visitor at
+the end of the `X-Forwarded-For` header the visitor sent, instead of replacing it. A visitor could therefore send
+`X-Forwarded-For: 192.168.1.10` to pretend to be on your network. MadnessFeed refuses a request as soon as *any*
+address in that header is outside the allowed networks, so this doesn't work. If your visitors go through several
+proxies (e.g. Cloudflare, then your own reverse proxy), the address of each proxy in between has to be in an allowed
+network too, which you usually don't want for a public proxy: such visitors can only open public pages. Don't use
+`quarkus.http.proxy.allow-forwarded` (the `Forwarded` header) unless your proxy sets it itself: most proxies pass on
+whatever the visitor sent in it.
+
+To check your setup, run this on a computer **outside** your network (e.g. a laptop on a phone hotspot), with an address
+of your own network:
+
+```sh
+curl -i -H "X-Forwarded-For: 192.168.1.10" https://rss.example.com/rest/user/profile
+```
+
+`403` with "access from your network is not allowed" is what you want. `401` means the request reached the login check
+and the restriction isn't working.
+
 **Checking which address MadnessFeed sees.** Docker's networking sometimes replaces the client address with the address
 of the Docker network's gateway (e.g. `172.17.0.1`). Never allow a Docker network range such as `172.16.0.0/12` in
 `MADNESSFEED_ALLOWED_NETWORKS`: in that situation, it would allow every visitor. To see the addresses MadnessFeed sees,
@@ -475,7 +494,8 @@ public host name to fix it:
 ```properties
 quarkus.http.host=127.0.0.1
 quarkus.http.proxy.proxy-address-forwarding=true
-quarkus.http.proxy.allow-forwarded=true
+quarkus.http.proxy.allow-x-forwarded=true
+quarkus.http.proxy.trusted-proxies=127.0.0.1
 quarkus.http.host-validation.allowed-hosts=rss.example.com
 ```
 

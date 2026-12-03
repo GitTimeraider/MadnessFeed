@@ -43,7 +43,10 @@ public class PushNotificationService {
             HttpClientFactory httpClientFactory,
             MetricRegistry metrics,
             MadnessFeedConfiguration config) {
-        this.httpClient = httpClientFactory.newClient(config.pushNotifications().threads());
+        this.httpClient =
+                httpClientFactory.newClient(
+                        config.pushNotifications().threads(),
+                        config.pushNotifications().verifyCertificates());
         this.meter = metrics.meter(MetricRegistry.name(getClass(), "notify"));
         this.config = config;
     }

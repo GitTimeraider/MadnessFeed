@@ -103,6 +103,8 @@ public class FeedEntryFilteringService {
             throw new FeedEntryFilterException(
                     "Exception while evaluating expression " + filter, e);
         } catch (TimeoutException e) {
+            // don't let the evaluation run (and hold a thread) forever
+            future.cancel(true);
             throw new FeedEntryFilterException("Took too long evaluating expression " + filter, e);
         }
 

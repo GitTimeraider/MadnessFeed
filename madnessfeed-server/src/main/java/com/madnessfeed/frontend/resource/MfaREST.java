@@ -20,7 +20,10 @@ import com.madnessfeed.frontend.model.request.PasskeyDeleteRequest;
 import com.madnessfeed.frontend.model.request.PasskeyRegistrationRequest;
 import com.madnessfeed.frontend.model.request.TotpEnableRequest;
 import com.madnessfeed.security.AuthenticationContext;
+import com.madnessfeed.security.LoginThrottle;
 import com.madnessfeed.security.Roles;
+
+import io.vertx.core.http.HttpServerRequest;
 
 import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
@@ -35,6 +38,7 @@ import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
@@ -43,6 +47,8 @@ import lombok.RequiredArgsConstructor;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+
+import java.util.Optional;
 
 @Path("/rest/mfa")
 @RolesAllowed(Roles.USER)
@@ -57,6 +63,7 @@ public class MfaREST {
     private final UserService userService;
     private final UserDAO userDAO;
     private final MfaService mfaService;
+    private final LoginThrottle loginThrottle;
 
     @GET
     @Path("/status")
@@ -182,8 +189,9 @@ public class MfaREST {
                     "Called by the login page after the server answered that two-factor authentication is required."
                             + " Requires the user name and password.")
     public MfaLoginOptions getLoginOptions(
-            @Valid @Parameter(required = true) MfaLoginRequest request) {
-        User user = login(request);
+            @Valid @Parameter(required = true) MfaLoginRequest request,
+            @Context HttpServerRequest httpRequest) {
+        User user = login(request, httpRequest);
         MfaService.LoginOptions options = mfaService.getLoginOptions(user);
 
         MfaLoginOptions response = new MfaLoginOptions();
@@ -203,20 +211,34 @@ public class MfaREST {
             description =
                     "Writes a single use code in the server logs. Entering it on the login page disables"
                             + " two-factor authentication for the user. Requires the user name and password.")
-    public Response requestResetCode(@Valid @Parameter(required = true) MfaLoginRequest request) {
-        User user = login(request);
+    public Response requestResetCode(
+            @Valid @Parameter(required = true) MfaLoginRequest request,
+            @Context HttpServerRequest httpRequest) {
+        User user = login(request, httpRequest);
         if (mfaService.isMfaEnabled(user)) {
             mfaService.requestResetCode(user);
         }
         return Response.ok().build();
     }
 
-    private User login(MfaLoginRequest request) {
-        return userService
-                .login(request.getName(), request.getPassword())
-                .orElseThrow(() ->
-                        new MadnessFeedApplicationException(
-                                MadnessFeedExceptionType.WRONG_USERNAME_OR_PASSWORD));
+    private User login(MfaLoginRequest request, HttpServerRequest httpRequest) {
+        String clientAddress =
+                httpRequest.remoteAddress() == null
+                        ? null
+                        : httpRequest.remoteAddress().hostAddress();
+        if (loginThrottle.isBlocked(request.getName(), clientAddress)) {
+            throw new MadnessFeedApplicationException(
+                    MadnessFeedExceptionType.MFA_TOO_MANY_ATTEMPTS);
+        }
+
+        Optional<User> user = userService.login(request.getName(), request.getPassword());
+        if (user.isEmpty()) {
+            loginThrottle.recordFailure(request.getName(), clientAddress);
+            throw new MadnessFeedApplicationException(
+                    MadnessFeedExceptionType.WRONG_USERNAME_OR_PASSWORD);
+        }
+        loginThrottle.recordSuccess(request.getName(), clientAddress);
+        return user.get();
     }
 
     private User getModifiableUser() {
