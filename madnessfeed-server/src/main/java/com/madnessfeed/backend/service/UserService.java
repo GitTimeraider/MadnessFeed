@@ -22,12 +22,12 @@ import lombok.RequiredArgsConstructor;
 
 import org.apache.commons.lang3.StringUtils;
 
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 
 @RequiredArgsConstructor
 @Singleton
@@ -60,6 +60,16 @@ public class UserService {
             boolean authenticated =
                     encryptionService.authenticate(password, user.getPassword(), user.getSalt());
             if (authenticated) {
+                if (encryptionService.needsUpgrade(user.getPassword())) {
+                    // the password was hashed with the old, weaker settings: hash it again now
+                    // that we know it
+                    byte[] upgraded =
+                            encryptionService.getEncryptedPassword(password, user.getSalt());
+                    if (upgraded != null) {
+                        user.setPassword(upgraded);
+                        userDAO.merge(user);
+                    }
+                }
                 performPostLoginActivities(user);
                 return Optional.of(user);
             }
@@ -162,9 +172,9 @@ public class UserService {
     }
 
     public String generateApiKey(User user) {
-        byte[] key =
-                encryptionService.getEncryptedPassword(
-                        UUID.randomUUID().toString(), user.getSalt());
+        byte[] key = new byte[32];
+        // not a static field: a SecureRandom must not be created at native image build time
+        new SecureRandom().nextBytes(key);
         return Digests.sha1Hex(key);
     }
 

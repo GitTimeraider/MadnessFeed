@@ -19,6 +19,8 @@ import org.apache.commons.lang3.ArrayUtils;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -27,8 +29,41 @@ import java.util.concurrent.ExecutionException;
 @Slf4j
 public class FeedFaviconService {
 
-    private static final Set<MediaType> ICON_MIMETYPE_BLACKLIST =
-            Set.of(MediaType.APPLICATION_XML_TYPE, MediaType.TEXT_HTML_TYPE);
+    /**
+     * Headers to send with every icon: the icons come from remote websites and are served from our
+     * origin, they must never be interpreted as anything else than an image, nor run scripts.
+     */
+    public static final Map<String, String> SECURITY_HEADERS =
+            Map.of(
+                    "X-Content-Type-Options",
+                    "nosniff",
+                    "Content-Security-Policy",
+                    "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+                    "Content-Disposition",
+                    "inline; filename=\"favicon\"");
+
+    // Only image types are served, with the content type sent by the remote server. Anything else
+    // (html, xml, ...) could run scripts on our origin when the address of an icon is opened
+    // directly. SVG images can contain scripts too: icons are always served with headers that
+    // prevent them from running, see SECURITY_HEADERS.
+    private static final Set<String> ICON_MIMETYPE_ALLOWLIST =
+            Set.of(
+                    "image/x-icon",
+                    "image/vnd.microsoft.icon",
+                    "image/ico",
+                    "image/icon",
+                    "image/png",
+                    "image/apng",
+                    "image/jpeg",
+                    "image/jpg",
+                    "image/pjpeg",
+                    "image/gif",
+                    "image/webp",
+                    "image/avif",
+                    "image/bmp",
+                    "image/x-ms-bmp",
+                    "image/svg+xml");
+
     private static final long MIN_ICON_LENGTH = 100;
     private static final long MAX_ICON_LENGTH = 100000;
 
@@ -74,7 +109,10 @@ public class FeedFaviconService {
         for (FaviconFetcher faviconFetcher : faviconFetchers) {
             Favicon icon = faviconFetcher.fetch(feed);
             if (isFaviconValid(icon)) {
-                return icon;
+                // many websites serve their favicon.ico as a generic binary file
+                return isGenericBinary(icon.mediaType())
+                        ? new Favicon(icon.icon(), "image/x-icon")
+                        : icon;
             }
         }
         return defaultFavicon;
@@ -96,12 +134,26 @@ public class FeedFaviconService {
             return false;
         }
 
-        if (ICON_MIMETYPE_BLACKLIST.stream().anyMatch(bl -> bl.isCompatible(favicon.mediaType()))) {
-            log.debug("Content-Type {} is blacklisted", favicon.mediaType());
+        MediaType mediaType = favicon.mediaType();
+        String type =
+                mediaType == null
+                        ? null
+                        : (mediaType.getType() + "/" + mediaType.getSubtype())
+                                .toLowerCase(Locale.ROOT);
+        if (type == null
+                || !ICON_MIMETYPE_ALLOWLIST.contains(type) && !isGenericBinary(mediaType)) {
+            log.debug("Content-Type {} is not an allowed image type", mediaType);
             return false;
         }
 
         return true;
+    }
+
+    private static boolean isGenericBinary(MediaType mediaType) {
+        return mediaType != null
+                && "octet-stream".equalsIgnoreCase(mediaType.getSubtype())
+                && ("application".equalsIgnoreCase(mediaType.getType())
+                        || "binary".equalsIgnoreCase(mediaType.getType()));
     }
 
     private record CacheKey(String url, String link, String iconUrl) {}

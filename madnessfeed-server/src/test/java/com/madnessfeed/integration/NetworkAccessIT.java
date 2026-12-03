@@ -102,6 +102,47 @@ class NetworkAccessIT extends BaseIT {
     }
 
     @Test
+    void forgedForwardedAddressIsRefused() {
+        // reverse proxies append the address of the client to the X-Forwarded-For header sent by
+        // the client: an external client pretending to be on an allowed network is still refused
+        from(ALLOWED_IP + ", " + EXTERNAL_IP)
+                .get("rest/user/profile")
+                .then()
+                .statusCode(HttpStatus.SC_FORBIDDEN);
+        from(EXTERNAL_IP + ", " + ALLOWED_IP)
+                .get("rest/user/profile")
+                .then()
+                .statusCode(HttpStatus.SC_FORBIDDEN);
+        from(ALLOWED_IP + ", not-an-address")
+                .get("rest/user/profile")
+                .then()
+                .statusCode(HttpStatus.SC_FORBIDDEN);
+        RestAssured.given()
+                .header("X-Forwarded-For", ALLOWED_IP)
+                .header("X-Forwarded-For", EXTERNAL_IP)
+                .get("rest/user/profile")
+                .then()
+                .statusCode(HttpStatus.SC_FORBIDDEN);
+        ServerInfo infos =
+                from(ALLOWED_IP + ", " + EXTERNAL_IP)
+                        .get("rest/server/get")
+                        .then()
+                        .statusCode(HttpStatus.SC_OK)
+                        .extract()
+                        .as(ServerInfo.class);
+        Assertions.assertTrue(infos.isAccessRestricted());
+
+        // a chain of allowed addresses (e.g. two reverse proxies on the local network) is accepted
+        from(ALLOWED_IP + ", 192.168.1.20:4321")
+                .auth()
+                .preemptive()
+                .basic(TestConstants.ADMIN_USERNAME, TestConstants.ADMIN_PASSWORD)
+                .get("rest/user/profile")
+                .then()
+                .statusCode(HttpStatus.SC_OK);
+    }
+
+    @Test
     void allowedClients() {
         ServerInfo infos =
                 from(ALLOWED_IP)

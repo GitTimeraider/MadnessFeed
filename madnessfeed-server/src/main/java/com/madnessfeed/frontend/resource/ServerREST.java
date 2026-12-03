@@ -53,9 +53,7 @@ public class ServerREST {
     @Operation(summary = "Get server infos", description = "Get server infos")
     public ServerInfo getServerInfos(@Context HttpServerRequest request) {
         ServerInfo infos = new ServerInfo();
-        String clientAddress =
-                request.remoteAddress() == null ? null : request.remoteAddress().hostAddress();
-        if (networkAccessService.isRestricted(clientAddress)) {
+        if (networkAccessService.isRestricted(request)) {
             // the client can only open public pages, don't disclose anything else
             infos.setAccessRestricted(true);
             return infos;

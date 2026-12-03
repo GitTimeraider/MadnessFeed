@@ -58,6 +58,7 @@ public class PublicREST {
     public static final String ALL = "all";
 
     private static final int MAX_LIMIT = 100;
+    private static final int MAX_OFFSET = 10_000;
 
     private static final Comparator<FeedCategory> CATEGORY_COMPARATOR =
             Comparator.comparing(FeedCategory::getPosition).thenComparing(FeedCategory::getName);
@@ -131,7 +132,7 @@ public class PublicREST {
         User user = page.getUser();
         PublicContent content = publicPageService.getPublicContent(page);
 
-        offset = Math.max(0, offset);
+        offset = Math.clamp(offset, 0, MAX_OFFSET);
         limit = Math.clamp(limit, 0, MAX_LIMIT);
 
         String name;
@@ -210,7 +211,9 @@ public class PublicREST {
         }
 
         Favicon icon = feedFaviconService.fetchFavicon(feed);
-        return Response.ok(icon.icon(), icon.mediaType()).build();
+        Response.ResponseBuilder response = Response.ok(icon.icon(), icon.mediaType());
+        FeedFaviconService.SECURITY_HEADERS.forEach(response::header);
+        return response.build();
     }
 
     private PublicPage findPage(String token) {
@@ -270,6 +273,9 @@ public class PublicREST {
         entry.setStarred(false);
         entry.setMarkable(false);
         entry.setTags(List.of());
+        // the address a feed is fetched from can contain private tokens, only the address of its
+        // website is public
+        entry.setFeedUrl(null);
         entry.setIconUrl(getFaviconUrl(page, status.getSubscription()));
         return entry;
     }

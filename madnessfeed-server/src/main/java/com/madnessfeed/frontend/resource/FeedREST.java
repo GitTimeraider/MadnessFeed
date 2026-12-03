@@ -425,7 +425,9 @@ public class FeedREST {
         }
 
         Favicon icon = feedFaviconService.fetchFavicon(feed);
-        return Response.ok(icon.icon(), icon.mediaType()).build();
+        Response.ResponseBuilder response = Response.ok(icon.icon(), icon.mediaType());
+        FeedFaviconService.SECURITY_HEADERS.forEach(response::header);
+        return response.build();
     }
 
     @POST
@@ -447,13 +449,17 @@ public class FeedREST {
         Preconditions.checkNotNull(req.getUrl());
 
         try {
+            User user = authenticationContext.getCurrentUser();
             FeedCategory category = null;
             if (req.getCategoryId() != null && !CategoryREST.ALL.equals(req.getCategoryId())) {
-                category = feedCategoryDAO.findById(Long.valueOf(req.getCategoryId()));
+                // only categories of the user: never attach a feed to the category of someone else
+                category = feedCategoryDAO.findById(user, Long.valueOf(req.getCategoryId()));
+                if (category == null) {
+                    return Response.status(Status.NOT_FOUND).entity("category not found").build();
+                }
             }
 
             FeedInfo info = fetchFeedInternal(prependHttp(req.getUrl()));
-            User user = authenticationContext.getCurrentUser();
             long subscriptionId =
                     feedSubscriptionService.subscribe(
                             user, info.getUrl(), req.getTitle(), category, 0);

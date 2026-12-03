@@ -51,15 +51,15 @@ public class NetworkAccessFilter {
             return;
         }
 
-        String clientAddress =
-                context.request().remoteAddress() == null
-                        ? null
-                        : context.request().remoteAddress().hostAddress();
-        if (!networkAccessService.isRestricted(clientAddress)) {
+        if (!networkAccessService.isRestricted(context.request())) {
             context.next();
             return;
         }
 
+        String clientAddress =
+                context.request().remoteAddress() == null
+                        ? null
+                        : context.request().remoteAddress().hostAddress();
         log.debug(
                 "refused {} {} from {}",
                 context.request().method(),

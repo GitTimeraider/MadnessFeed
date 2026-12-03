@@ -298,6 +298,14 @@ public interface MadnessFeedConfiguration {
         @WithDefault("true")
         boolean enabled();
 
+        /**
+         * Whether to refuse to send notifications to servers (ntfy, Gotify, Pushover) with an
+         * invalid TLS certificate. Notifications carry your access tokens: only disable this if
+         * your own notification server uses a self-signed certificate.
+         */
+        @WithDefault("true")
+        boolean verifyCertificates();
+
         /** Amount of threads used to send external notifications about new entries. */
         @Min(1)
         @WithDefault("5")
@@ -395,8 +403,8 @@ public interface MadnessFeedConfiguration {
         @WithDefault("false")
         boolean allowRegistrations();
 
-        /** Minimum password length for user accounts. */
-        @WithDefault("4")
+        /** Minimum length of new passwords for user accounts. */
+        @WithDefault("8")
         int minimumPasswordLength();
 
         /** Whether an email address is required when creating a user account. */

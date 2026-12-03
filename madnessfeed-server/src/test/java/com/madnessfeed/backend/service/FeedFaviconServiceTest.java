@@ -126,6 +126,32 @@ class FeedFaviconServiceTest {
     }
 
     @Test
+    void testRefusesContentTypesThatAreNotImages() {
+        for (String contentType :
+                List.of("text/xml", "application/xhtml+xml", "text/plain", "application/json")) {
+            Feed otherFeed = new Feed();
+            otherFeed.setUrl("https://example.com/" + contentType);
+            Mockito.when(fetcher1.fetch(otherFeed))
+                    .thenReturn(new Favicon(new byte[1000], contentType));
+            Mockito.when(fetcher2.fetch(otherFeed)).thenReturn(null);
+
+            Favicon result = service.fetchFavicon(otherFeed);
+
+            Assertions.assertEquals("image/gif", result.mediaType().toString(), contentType);
+        }
+    }
+
+    @Test
+    void testServesGenericBinaryAsIcon() {
+        Mockito.when(fetcher1.fetch(feed))
+                .thenReturn(new Favicon(new byte[1000], "application/octet-stream"));
+
+        Favicon result = service.fetchFavicon(feed);
+
+        Assertions.assertEquals("image/x-icon", result.mediaType().toString());
+    }
+
+    @Test
     void testReturnsDefaultFaviconWhenAllFetchersFail() {
         Mockito.when(fetcher1.fetch(feed)).thenReturn(null);
         Mockito.when(fetcher2.fetch(feed)).thenReturn(null);
