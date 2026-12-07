@@ -126,6 +126,23 @@ class UserServiceTest {
     }
 
     @Test
+    void callingLoginShouldUpgradePasswordsHashedWithTheOldSettings() {
+        byte[] upgraded = new byte[] {8, 9, 10};
+        Mockito.when(userDAO.findByName("test")).thenReturn(normalUser);
+        Mockito.when(passwordEncryptionService.authenticate("password", ENCRYPTED_PASSWORD, SALT))
+                .thenReturn(true);
+        Mockito.when(passwordEncryptionService.needsUpgrade(ENCRYPTED_PASSWORD)).thenReturn(true);
+        Mockito.when(passwordEncryptionService.getEncryptedPassword("password", SALT))
+                .thenReturn(upgraded);
+
+        Optional<User> authenticatedUser = userService.login("test", "password");
+
+        Assertions.assertTrue(authenticatedUser.isPresent());
+        Assertions.assertArrayEquals(upgraded, normalUser.getPassword());
+        Mockito.verify(userDAO).merge(normalUser);
+    }
+
+    @Test
     void callingLoginShouldNotReturnUserObjectOnUnsuccessfulAuthentication() {
         Mockito.when(userDAO.findByName("test")).thenReturn(normalUser);
         Mockito.when(

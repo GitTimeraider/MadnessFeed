@@ -6,6 +6,7 @@ import com.madnessfeed.backend.model.User;
 import com.madnessfeed.backend.model.UserRole.Role;
 import com.madnessfeed.backend.service.UserService;
 import com.madnessfeed.backend.service.internal.PostLoginActivities;
+import com.madnessfeed.security.SessionPrincipal;
 
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.identity.AuthenticationRequestContext;
@@ -41,10 +42,21 @@ public class TrustedIdentityProvider implements IdentityProvider<TrustedAuthenti
     public Uni<SecurityIdentity> authenticate(
             TrustedAuthenticationRequest request, AuthenticationRequestContext context) {
         return context.runBlocking(() -> {
-            Long userId = Long.valueOf(request.getPrincipal());
+            Long userId = SessionPrincipal.userId(request.getPrincipal());
+            if (userId == null) {
+                throw new AuthenticationFailedException("invalid session");
+            }
             User user = unitOfWork.call(() -> userDAO.findById(userId));
             if (user == null) {
                 throw new AuthenticationFailedException("user not found");
+            }
+            if (user.isDisabled()) {
+                throw new AuthenticationFailedException("user is disabled");
+            }
+            if (!SessionPrincipal.matches(request.getPrincipal(), user)) {
+                // the password changed since this session was created (or the session was created
+                // by a version that didn't bind sessions to the password)
+                throw new AuthenticationFailedException("session expired, please log in again");
             }
 
             // execute post login activities manually because we didn't call login() since
@@ -54,7 +66,7 @@ public class TrustedIdentityProvider implements IdentityProvider<TrustedAuthenti
 
             Set<Role> roles = unitOfWork.call(() -> userService.getRoles(user));
             return QuarkusSecurityIdentity.builder()
-                    .setPrincipal(new QuarkusPrincipal(String.valueOf(userId)))
+                    .setPrincipal(new QuarkusPrincipal(SessionPrincipal.of(user)))
                     .addRoles(roles.stream().map(Enum::name).collect(Collectors.toSet()))
                     .build();
         });

@@ -60,9 +60,22 @@ public class HttpClientFactory {
     private final MadnessFeedConfiguration config;
     private final MadnessFeedVersion version;
 
+    /**
+     * @return a client that accepts any certificate. Websites serving feeds often have invalid or
+     *     self-signed certificates, and what is fetched from them is public anyway. Never use it to
+     *     send secrets.
+     */
     public CloseableHttpClient newClient(int poolSize) {
+        return newClient(poolSize, false);
+    }
+
+    /**
+     * @param verifyCertificates true to refuse servers with an invalid certificate, required when
+     *     the client is used to send secrets
+     */
+    public CloseableHttpClient newClient(int poolSize, boolean verifyCertificates) {
         PoolingHttpClientConnectionManager connectionManager =
-                newConnectionManager(config, poolSize);
+                newConnectionManager(config, poolSize, verifyCertificates);
         String userAgent =
                 config.httpClient()
                         .userAgent()
@@ -109,9 +122,14 @@ public class HttpClientFactory {
     }
 
     private PoolingHttpClientConnectionManager newConnectionManager(
-            MadnessFeedConfiguration config, int poolSize) {
+            MadnessFeedConfiguration config, int poolSize, boolean verifyCertificates) {
         SSLFactory sslFactory =
-                SSLFactory.builder().withUnsafeTrustMaterial().withUnsafeHostnameVerifier().build();
+                verifyCertificates
+                        ? SSLFactory.builder().withDefaultTrustMaterial().build()
+                        : SSLFactory.builder()
+                                .withUnsafeTrustMaterial()
+                                .withUnsafeHostnameVerifier()
+                                .build();
         DnsResolver dnsResolver =
                 config.httpClient().blockLocalAddresses()
                         ? new BlockLocalAddressesDnsResolver(DNS_RESOLVER)

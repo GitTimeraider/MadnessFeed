@@ -2,6 +2,32 @@
 
 ## [Unreleased]
 
+- Security: `MADNESSFEED_ALLOWED_NETWORKS` could be bypassed behind reverse proxies that append the visitor's address
+  to the `X-Forwarded-For` header instead of replacing it (Nginx Proxy Manager, SWAG, nginx...): a visitor sending
+  its own `X-Forwarded-For` header with an address of an allowed network was treated as being on that network. A
+  request is now refused as soon as any address of the header is outside the allowed networks.
+- Security: feed icons are only served when they are images, and with headers that prevent them from running scripts
+  (an SVG or XML "icon" opened directly could run scripts with the session of the user).
+- Security: iframes in feed entries can only point to http(s) websites other than MadnessFeed itself, and are shown
+  sandboxed: what they embed can't navigate or access the page.
+- Security: sessions of disabled users are refused, and changing a password (by the user, an administrator or a
+  password reset) logs out every session of that user. **Everyone has to log in again once after this update.**
+- Security: after 10 failed logins for an account from the same address, further attempts for that account from that
+  address are refused for 15 minutes.
+- Security: passwords are now hashed with PBKDF2-HMAC-SHA512 and 210,000 iterations instead of PBKDF2-HMAC-SHA1 and
+  20,000 iterations. Existing passwords are upgraded the next time their user logs in. New API keys are generated
+  from random bytes.
+- Security: new passwords need at least 8 characters by default instead of 4
+  (`MADNESSFEED_USERS_MINIMUM_PASSWORD_LENGTH`). Existing passwords keep working.
+- Security: push notifications (ntfy, Gotify, Pushover) are only sent to servers with a valid TLS certificate, since
+  they carry access tokens. Set `MADNESSFEED_PUSH_NOTIFICATIONS_VERIFY_CERTIFICATES=false` if your own notification
+  server uses a self-signed certificate.
+- Security: every response now has the `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and
+  `Content-Security-Policy: object-src 'none'; base-uri 'self'` headers.
+- Security: a feed could be subscribed to in the category of another user. Public pages no longer expose the address
+  feeds are fetched from (it can contain private tokens), only the address of their website.
+- Fix an error instead of a message when a test push notification failed, an error on `/next?category=` with an
+  invalid category, and filtering expressions that kept running after timing out.
 - Fix feeds failing to refresh with the native image (Docker) with `MissingReflectionRegistrationError` in ROME (e.g.
   `Cannot reflectively invoke method ... CopyFrom.getInterface()`). Since GraalVM 25 every method called by reflection
   must be registered, and the hand-written list of ROME classes was incomplete. All ROME classes are now registered

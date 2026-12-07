@@ -21,11 +21,11 @@ public class AuthenticationContext {
             return null;
         }
 
-        String userId = securityIdentity.getPrincipal().getName();
+        Long userId = SessionPrincipal.userId(securityIdentity.getPrincipal().getName());
         if (userId == null) {
             return null;
         }
 
-        return userDAO.findById(Long.valueOf(userId));
+        return userDAO.findById(userId);
     }
 }
