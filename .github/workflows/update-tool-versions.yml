@@ -3,10 +3,10 @@ permissions:
   contents: read
 
 # Complements Dependabot (.github/dependabot.yml) for the versions it can't see: Node.js and npm used by the client
-# build, the client's npm overrides (such as dompurify, pinned by monaco-editor), google-java-format, the Maven wrapper
-# and gosu in the Docker image. Runs weekly on Monday like Dependabot and opens (or refreshes) a single pull request
-# from the automated/tool-versions branch. Run it manually from the Actions tab: "Update tool versions" → "Run
-# workflow". Like Dependabot's, the pull request targets the develop branch.
+# build, the client's npm overrides (such as dompurify, pinned by monaco-editor), google-java-format and the Maven
+# wrapper. Runs weekly on Monday like Dependabot and opens (or refreshes) a single pull request from the
+# automated/tool-versions branch. Run it manually from the Actions tab: "Update tool versions" → "Run workflow".
+# Like Dependabot's, the pull request targets the develop branch.
 on:
   schedule:
     - cron: "17 5 * * 1"
@@ -37,7 +37,7 @@ jobs:
       # Same JDK as the ci workflow: the script runs Maven for the wrapper update and to check google-java-format
       # updates with the spotless plugin, and the runner's default JDK is too old for recent google-java-format.
       - name: Set up GraalVM
-        uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1.6.10
+        uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: "graalvm"
@@ -46,7 +46,7 @@ jobs:
       # The script refreshes the client lockfile with the npm version of the client build, which needs a newer
       # Node.js than the runner may have.
       - name: Set up NodeJS
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "lts/*"
 

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Security: the Docker image switches from root to the PUID/PGID user with `setpriv` (part of Debian) instead of
+  `gosu`. gosu's latest release is built with an old Go version that vulnerability scanners flag (GO-2026-4337,
+  GO-2026-6604, GO-2026-5026). The image no longer contains any Go binary. PUID/PGID work as before.
 - Security: `MADNESSFEED_ALLOWED_NETWORKS` could be bypassed behind reverse proxies that append the visitor's address
   to the `X-Forwarded-For` header instead of replacing it (Nginx Proxy Manager, SWAG, nginx...): a visitor sending
   its own `X-Forwarded-For` header with an address of an allowed network was treated as being on that network. A
