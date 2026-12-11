@@ -3,10 +3,10 @@ permissions:
   contents: read
 
 # Complements Dependabot (.github/dependabot.yml) for the versions it can't see: Node.js and npm used by the client
-# build, the client's npm overrides (such as dompurify, pinned by monaco-editor), google-java-format, the Maven wrapper
-# and gosu in the Docker image. Runs weekly on Monday like Dependabot and opens (or refreshes) a single pull request
-# from the automated/tool-versions branch. Run it manually from the Actions tab: "Update tool versions" → "Run
-# workflow". Like Dependabot's, the pull request targets the develop branch.
+# build, the client's npm overrides (such as dompurify, pinned by monaco-editor), google-java-format and the Maven
+# wrapper. Runs weekly on Monday like Dependabot and opens (or refreshes) a single pull request from the
+# automated/tool-versions branch. Run it manually from the Actions tab: "Update tool versions" → "Run workflow".
+# Like Dependabot's, the pull request targets the develop branch.
 on:
   schedule:
     - cron: "17 5 * * 1"

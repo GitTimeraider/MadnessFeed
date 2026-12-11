@@ -30,7 +30,7 @@ check_id PUID "$PUID"
 check_id PGID "$PGID"
 
 # Switching from root to PUID:PGID needs CAP_SETUID (bit 7) and CAP_SETGID (bit 6),
-# which --cap-drop=ALL removes. Fail with instructions instead of gosu's bare EPERM.
+# which --cap-drop=ALL removes. Fail with instructions instead of setpriv's bare EPERM.
 CAP_EFF="$(sed -n 's/^CapEff:[[:space:]]*//p' /proc/self/status)"
 if [ -n "$CAP_EFF" ] && [ $(( 0x$CAP_EFF & 0xC0 )) -ne $(( 0xC0 )) ]; then
     cat >&2 <<EOF
@@ -63,4 +63,8 @@ fi
 chown -R madnessfeed:madnessfeed /madnessfeed/data 2>/dev/null ||
     echo "entrypoint: could not chown /madnessfeed/data (missing CAP_CHOWN?), continuing" >&2
 
-exec gosu madnessfeed:madnessfeed "$@"
+# Drop from root to madnessfeed with setpriv (util-linux, part of the Debian base image): real, effective and saved
+# UID/GID all change, supplementary groups are cleared and root's capabilities are lost on the UID change. HOME is set
+# like gosu, used before, did.
+export HOME=/madnessfeed
+exec setpriv --reuid=madnessfeed --regid=madnessfeed --clear-groups -- "$@"
