@@ -15,10 +15,10 @@
     <properties>
         <quarkus.version>4.0.2</quarkus.version>
         <querydsl.version>8.0-alpha2</querydsl.version>
-        <rome.version>2.1.0</rome.version>
-        <jackson2.version>2.23.0</jackson2.version>
+        <rome.version>2.1.2</rome.version>
+        <jackson2.version>2.23.1</jackson2.version>
         <guava.version>33.8.0-jre</guava.version>
-        <opentelemetry.version>1.68.0</opentelemetry.version>
+        <opentelemetry.version>1.69.0</opentelemetry.version>
         <!-- kept up to date by .github/workflows/update-tool-versions.yml -->
         <google-java-format.version>2.0.0</google-java-format.version>
 
@@ -440,7 +440,7 @@
         <dependency>
             <groupId>dev.cel</groupId>
             <artifactId>cel</artifactId>
-            <version>0.15.0</version>
+            <version>0.16.0</version>
         </dependency>
         <dependency>
             <groupId>org.passay</groupId>
@@ -490,7 +490,7 @@
         <dependency>
             <groupId>org.apache.httpcomponents.client5</groupId>
             <artifactId>httpclient5</artifactId>
-            <version>5.6.6</version>
+            <version>5.7</version>
         </dependency>
         <dependency>
             <groupId>io.github.hakky54</groupId>
