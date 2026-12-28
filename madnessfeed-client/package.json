@@ -27,7 +27,7 @@
         "@mantine/notifications": "9.9.1",
         "@mantine/spotlight": "9.9.1",
         "@monaco-editor/react": "4.7.0",
-        "@react-querybuilder/mantine": "8.29.1",
+        "@react-querybuilder/mantine": "8.29.3",
         "@reduxjs/toolkit": "2.16.0",
         "@rolldown/plugin-babel": "0.3.2",
         "axios": "1.22.0",
@@ -46,7 +46,7 @@
         "react-infinite-scroller": "1.2.6",
         "react-querybuilder": "8.29.1",
         "react-redux": "9.3.1",
-        "react-router-dom": "7.18.7",
+        "react-router-dom": "7.18.8",
         "react-swipeable": "7.0.2",
         "style-to-object": "2.0.2",
         "throttle-debounce": "5.0.2",
@@ -55,7 +55,7 @@
         "websocket-heartbeat-js": "1.1.3"
     },
     "devDependencies": {
-        "@babel/types": "^8.1.6",
+        "@babel/types": "^8.1.8",
         "@biomejs/biome": "2.6.11",
         "@lingui/babel-plugin-lingui-macro": "6.13.0",
         "@lingui/cli": "6.13.0",
@@ -72,8 +72,8 @@
         "@vitejs/plugin-react": "6.3.1",
         "babel-plugin-react-compiler": "^1.0.0",
         "jsdom": "31.3.0",
-        "typescript": "7.0.2",
-        "vite": "8.4.3",
+        "typescript": "7.1.2",
+        "vite": "8.4.4",
         "vite-plugin-checker": "1.1.0",
         "vitest": "5.1.2",
         "yaml": "2.9.1"
